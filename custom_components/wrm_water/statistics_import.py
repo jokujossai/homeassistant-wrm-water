@@ -34,18 +34,12 @@ try:  # has_mean is deprecated and stops working in HA 2026.11
 except ImportError:  # older HA without StatisticMeanType
     _MEAN_KWARGS = {"has_mean": False}
 
-from homeassistant.const import UnitOfVolume
+from homeassistant.const import MAJOR_VERSION, MINOR_VERSION, UnitOfVolume
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import entity_registry as er
 from homeassistant.util import dt as dt_util
 from homeassistant.util.unit_conversion import VolumeConverter
-
-_UNIT_CLASS_KWARGS = (
-    {"unit_class": VolumeConverter.UNIT_CLASS}
-    if "unit_class" in StatisticMetaData.__annotations__
-    else {}
-)
 
 from .bucketing import hourly_statistics
 from .const import DOMAIN
@@ -54,6 +48,13 @@ if TYPE_CHECKING:
     from .coordinator import WrmCoordinator
 
 _LOGGER = logging.getLogger(__name__)
+
+# Recorder added unit_class to the import API in HA 2025.11.
+_UNIT_CLASS_KWARGS = (
+    {"unit_class": VolumeConverter.UNIT_CLASS}
+    if (MAJOR_VERSION, MINOR_VERSION) >= (2025, 11)
+    else {}
+)
 
 
 async def async_import_history(

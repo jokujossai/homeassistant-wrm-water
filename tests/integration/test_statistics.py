@@ -7,6 +7,7 @@ actual async_import_statistics / get_last_statistics plumbing.
 from __future__ import annotations
 
 from datetime import datetime, timezone
+from unittest.mock import patch
 
 import pytest
 
@@ -30,7 +31,7 @@ from homeassistant.components.recorder.statistics import (
     async_import_statistics,
     statistics_during_period,
 )
-from homeassistant.const import UnitOfVolume
+from homeassistant.const import MAJOR_VERSION, MINOR_VERSION, UnitOfVolume
 from homeassistant.core import Context
 from homeassistant.exceptions import Unauthorized
 from homeassistant.helpers import entity_registry as er
@@ -39,13 +40,14 @@ from pytest_homeassistant_custom_component.components.recorder.common import (
     async_wait_recording_done,
 )
 
+from custom_components.wrm_water import statistics_import
+from custom_components.wrm_water.const import DOMAIN
+
 _TEST_UNIT_CLASS_KWARGS = (
     {"unit_class": VolumeConverter.UNIT_CLASS}
-    if "unit_class" in StatisticMetaData.__annotations__
+    if (MAJOR_VERSION, MINOR_VERSION) >= (2025, 11)
     else {}
 )
-
-from custom_components.wrm_water.const import DOMAIN
 
 SERIAL = "12345678"
 UTC = timezone.utc
@@ -191,6 +193,26 @@ async def test_import_service_plain_import(
     rows = await _get_stats(hass, _entity_id(hass))
     assert set(rows) == {T1, T2, T3}
     assert rows[T3] == (pytest.approx(100.5), pytest.approx(0.3))
+
+
+async def test_import_service_volume_metadata(
+    recorder_mock, hass, config_entry, portal, setup_entry
+):
+    """Check the service payload before recorder can infer a missing unit class."""
+    await setup_entry(config_entry)
+    await async_wait_recording_done(hass)
+
+    with patch.object(statistics_import, "async_import_statistics") as recorder_import:
+        await hass.services.async_call(DOMAIN, "import_history", {}, blocking=True)
+
+    recorder_import.assert_called_once()
+    _, metadata, _ = recorder_import.call_args.args
+    assert metadata["statistic_id"] == _entity_id(hass)
+    assert metadata["unit_of_measurement"] == UnitOfVolume.CUBIC_METERS
+    if (MAJOR_VERSION, MINOR_VERSION) >= (2025, 11):
+        assert metadata["unit_class"] == VolumeConverter.UNIT_CLASS
+    else:
+        assert "unit_class" not in metadata
 
 
 async def test_import_service_reset_requires_admin(
