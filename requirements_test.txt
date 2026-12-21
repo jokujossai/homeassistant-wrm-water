@@ -7,3 +7,6 @@ pytest-homeassistant-custom-component
 sqlalchemy
 fnv-hash-fast
 psutil-home-assistant
+# pytest-homeassistant-custom-component 0.13.355 (HA 2026.8.1) patches
+# habluetooth.util.recover_adapter, which habluetooth 10 removed.
+habluetooth<10
